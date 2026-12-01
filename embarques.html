@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embarques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nx.css">
+<style>
+  body{display:flex;flex-direction:column;overflow:hidden}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px 10px}
+  .bar h1{margin:0 8px 0 0;font-size:20px;letter-spacing:-.01em}
+  .search{position:relative;flex:1;min-width:200px;max-width:300px}
+  .search input{padding-left:32px}
+  .search svg{position:absolute;left:10px;top:9px;color:var(--mut)}
+  .bar .sel{width:auto;max-width:170px}
+  .chk{display:flex;align-items:center;gap:6px;color:var(--mut);cursor:pointer;user-select:none}
+  .sum{display:flex;gap:18px;padding:0 16px 10px;color:var(--mut);font-size:12.5px;flex-wrap:wrap}
+  .sum b{color:var(--tx);font-weight:700}
+  .tw{flex:1;min-height:0;margin:0 16px 16px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);overflow:auto}
+  tbody tr{cursor:pointer}
+  .nfp{display:inline-block;padding:0 7px;border:1px solid var(--line2);border-radius:20px;font-size:11.5px;margin-right:4px;color:var(--tx)}
+  td.cli{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  select.etp{width:auto;min-width:128px;padding:4px 6px;font-size:12px}
+  .et-d{font-size:10.5px;color:var(--mut);margin-top:1px}
+  /* gaveta */
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(780px,100%);background:var(--panel);border-left:1px solid var(--line2);z-index:51;transform:translateX(100%);transition:transform .18s;display:flex;flex-direction:column}
+  .drawer.on{transform:none}
+  .dh{padding:16px 20px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+  .dh h2{margin:0;font-size:18px}.dh .sub{color:var(--mut);margin-top:2px}
+  .db{flex:1;overflow:auto;padding:16px 20px}
+  .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .kv div{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+  .kv small{display:block;color:var(--mut);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+  .kv b{font-size:14px}
+  h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
+  .tbox{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .note{margin:0 16px 10px;padding:9px 12px;border:1px dashed var(--line2);border-radius:9px;color:var(--mut);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input class="in" id="q" placeholder="Buscar OV, cliente, NF ou material…" autocomplete="off"></div>
+  <select class="sel" id="fSit"><option value="">Situação: todas</option><option>Faturado</option><option>Faturado parcial</option><option>Aguardando faturamento</option><option>NF não carregada</option></select>
+  <select class="sel" id="fCli"><option value="">Cliente: todos</option></select>
+  <select class="sel" id="fEt"><option value="">Etapa: todas</option></select>
+  <label class="chk"><input type="checkbox" id="fNF" checked> Somente OVs com NF</label>
+  <button class="btn" id="bClr">Limpar</button>
+</div>
+<div class="sum" id="sum"></div>
+<div class="note" id="note" style="display:none"></div>
+<div class="tw"><table class="t" id="tb"><thead></thead><tbody></tbody></table><div class="empty" id="empty" style="display:none"></div></div>
+
+<div class="ov" id="ov"></div>
+<div class="drawer" id="dr"><div class="dh"><div style="flex:1"><h2 id="dT"></h2><div class="sub" id="dS"></div></div><button class="btn sm" id="dX">✕</button></div><div class="db" id="dB"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="nx-common.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id),E=NX.esc,F=NX.fmtN;
+  const ETAPAS=['Pickup','Em trânsito','Desembaraço','DUE averbada'];
+  const SIT_CLS={'Faturado':'ok','Faturado parcial':'warn','Aguardando faturamento':'','NF não carregada':'bad'};
+  let OVS=[],ETP=new Map(),SORT={k:'lastNF',d:-1},VIEW=[],HAS_Z=false,HAS_N=false;
+
+  const COLS=[
+    {k:'ov',t:'OV',v:o=>o.ov,s:true},{k:'cli',t:'Cliente',s:true},{k:'inco',t:'Incoterm',s:true},
+    {k:'lastNF',t:'Última NF',s:true},{k:'nfs',t:'NFs'},{k:'usdNF',t:'Faturado US$',n:1,s:true},{k:'usdPend',t:'A faturar US$',n:1,s:true},
+    {k:'sit',t:'Situação',s:true},{k:'etapa',t:'Etapa (Nexa)',s:true}
+  ];
+  const oldCode=m=>{try{const a=window.parent.NXShell&&window.parent.NXShell.mat();const r=a&&a.get(m);return (r&&r.a)||m}catch(e){return m}};
+
+  async function load(){
+    const [z,nfs,et]=await Promise.all([NX.all('zsalr'),NX.all('nfs'),NX.all('etapas')]);
+    HAS_Z=z.length>0;HAS_N=nfs.length>0;
+    ETP=new Map(et.map(e=>[e.ov,e]));
+    OVS=NX.buildOVs(z,nfs);
+    OVS.forEach(o=>{o.etapa=(ETP.get(o.ov)||{}).etapa||'';});
+    const clis=[...new Set(OVS.map(o=>o.cli).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+    const cur=$('fCli').value;
+    $('fCli').innerHTML='<option value="">Cliente: todos</option>'+clis.map(c=>`<option>${E(c)}</option>`).join('');
+    $('fCli').value=clis.includes(cur)?cur:'';
+    $('fEt').innerHTML='<option value="">Etapa: todas</option><option value="-">Sem etapa</option>'+ETAPAS.map(c=>`<option>${E(c)}</option>`).join('');
+    const nt=$('note');
+    if(!HAS_Z&&!HAS_N){nt.style.display='block';nt.textContent='Nenhum dado ainda. Use "Carregar ZSALR" e "Carregar ZSD04" no topo da página com as planilhas enviadas pela Sumig.'}
+    else if(!HAS_Z){nt.style.display='block';nt.textContent='Só a ZSD04 está carregada: aparecem as OVs com NF. Carregue também a ZSALR para ver saldo, itens pendentes e clientes sem NF.'}
+    else if(!HAS_N){nt.style.display='block';nt.textContent='Só a ZSALR está carregada: sem a ZSD04 não há NF vinculada. Carregue a ZSD04 para ver o faturado.'}
+    else nt.style.display='none';
+    render();
+  }
+
+  function filt(){
+    const q=NX.norm($('q').value),sit=$('fSit').value,cli=$('fCli').value,et=$('fEt').value,onlyNF=$('fNF').checked;
+    VIEW=OVS.filter(o=>{
+      if(onlyNF&&!o.nfs.length)return false;
+      if(sit&&o.sit!==sit)return false;
+      if(cli&&o.cli!==cli)return false;
+      if(et==='-'&&o.etapa)return false; if(et&&et!=='-'&&o.etapa!==et)return false;
+      if(q){const h=NX.norm(o.ov+' '+NX.ovShort(o.ov)+' '+o.cli+' '+o.nfs.map(n=>n.nf).join(' ')+' '+o.itens.map(i=>i.mat+' '+i.desc).join(' '));if(!q.split(' ').every(t=>h.includes(t)))return false}
+      return true;
+    });
+    const k=SORT.k,d=SORT.d;
+    VIEW.sort((a,b)=>{let x=a[k],y=b[k];if(typeof x==='number'||typeof y==='number')return ((x||0)-(y||0))*d;if(Array.isArray(x)){x=x.length;y=y.length;return (x-y)*d}
+      x=String(x||'');y=String(y||'');if(!x&&y)return 1;if(x&&!y)return -1;return x.localeCompare(y,'pt',{numeric:true})*d});
+  }
+
+  function render(){
+    filt();
+    const th='<tr>'+COLS.map(c=>`<th class="${c.n?'num ':''}${c.s?'sortable':''}" data-k="${c.k}">${c.t}${SORT.k===c.k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
+    $('tb').tHead.innerHTML=th;
+    $('tb').tBodies[0].innerHTML=VIEW.map(o=>{
+      const nf=o.nfs.slice(0,3).map(n=>`<span class="nfp">${E(n.nf)}</span>`).join('')+(o.nfs.length>3?`<span class="mut">+${o.nfs.length-3}</span>`:'');
+      const e=ETP.get(o.ov);
+      return `<tr data-ov="${o.ov}"><td class="mono"><b>${NX.ovShort(o.ov)}</b></td><td class="cli" title="${E(o.cli)}">${E(o.cli)||'<span class="mut">—</span>'}</td><td>${E(o.inco)||'<span class="mut">—</span>'}</td>
+        <td class="mono">${NX.fmtDate(o.lastNF)||'<span class="mut">—</span>'}</td><td>${nf||'<span class="mut">—</span>'}</td>
+        <td class="num">${o.usdNF?F(o.usdNF):'<span class="mut">—</span>'}</td><td class="num">${o.usdPend?F(o.usdPend):'<span class="mut">—</span>'}</td>
+        <td><span class="chip ${SIT_CLS[o.sit]||''}">${o.sit}</span></td>
+        <td data-stop>${etSel(o.ov,o.etapa)}${e&&e.data?`<div class="et-d">${NX.fmtDate(e.data)}</div>`:''}</td></tr>`;
+    }).join('');
+    $('empty').style.display=VIEW.length?'none':'block';
+    $('empty').textContent=OVS.length?'Nenhuma OV com esses filtros.':'Sem dados carregados.';
+    const sf=VIEW.reduce((a,o)=>a+o.usdNF,0),sp=VIEW.reduce((a,o)=>a+o.usdPend,0);
+    $('sum').innerHTML=`<span><b>${VIEW.length}</b> de ${OVS.length} OVs</span><span>Faturado <b>US$ ${F(sf)}</b></span><span>A faturar <b>US$ ${F(sp)}</b></span>`;
+  }
+  const etSel=(ov,v)=>`<select class="sel etp" data-et="${ov}"><option value="">—</option>${ETAPAS.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
+
+  async function setEtapa(ov,v){
+    const rec={ov,etapa:v,data:v?NX.today():''};
+    if(v)await NX.put('etapas',rec);else await NX.del('etapas',ov);
+    if(v)ETP.set(ov,rec);else ETP.delete(ov);
+    const o=OVS.find(x=>x.ov===ov);if(o)o.etapa=v;
+    render();if($('dr').classList.contains('on')&&$('dr').dataset.ov===ov)openOV(ov);
+  }
+
+  /* ---------- gaveta da OV ---------- */
+  function openOV(ov){
+    const o=OVS.find(x=>x.ov===ov);if(!o)return;
+    const dr=$('dr');dr.dataset.ov=ov;
+    $('dT').textContent='OV '+NX.ovShort(ov);
+    $('dS').innerHTML=`${E(o.cli)||'—'} <span class="chip ${SIT_CLS[o.sit]||''}" style="margin-left:8px">${o.sit}</span>`;
+    const e=ETP.get(ov);
+    const stC={A:'',B:'warn',C:'ok',N:'bad'},stT={A:'Aberto',B:'Parcial',C:'Faturado',N:'Sem NF'};
+    $('dB').innerHTML=`
+      <div class="kv">
+        <div><small>Incoterm</small><b>${E(o.inco)||'—'}</b></div>
+        <div><small>Pedido em</small><b>${NX.fmtDate(o.dped)||'—'}</b></div>
+        <div><small>Remessa desejada</small><b>${NX.fmtDate(o.rem)||'—'}</b></div>
+        <div><small>Última NF</small><b>${NX.fmtDate(o.lastNF)||'—'}</b></div>
+        <div><small>Faturado US$</small><b>${F(o.usdNF)}</b></div>
+        <div><small>A faturar US$</small><b>${F(o.usdPend)}</b></div>
+        <div><small>NFs</small><b>${o.nfs.length}</b></div>
+        <div><small>Etapa (Nexa)</small>${etSel(ov,o.etapa)}${e&&e.data?`<div class="et-d">desde ${NX.fmtDate(e.data)}</div>`:''}</div>
+      </div>
+      <h3>Notas fiscais</h3>
+      ${o.nfs.length?`<div class="tbox"><table class="t"><thead><tr><th>NF</th><th>Emissão</th><th class="num">Itens</th><th class="num">Valor US$</th></tr></thead><tbody>${o.nfs.map(n=>`<tr><td><b>${E(n.nf)}</b></td><td>${NX.fmtDate(n.data)}</td><td class="num">${n.n}</td><td class="num">${F(n.usd)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="mut">Nenhuma NF desta OV na ZSD04 carregada.</div>'}
+      <h3>Itens da OV${o.itens.length?` (${o.itens.length})`:''}</h3>
+      ${o.itens.length?`<div class="tbox"><table class="t"><thead><tr><th>Item</th><th>Código</th><th>Descrição</th><th class="num">Qtde</th><th class="num">Saldo</th><th>Situação</th><th>NF</th></tr></thead><tbody>${
+        o.itens.sort((a,b)=>(+a.item)-(+b.item)).map(i=>`<tr><td class="mono">${i.item}</td><td class="mono">${E(oldCode(i.mat))}</td><td>${E(i.desc)}</td><td class="num">${F(i.qty,0)}</td><td class="num">${i.saldo?F(i.saldo,0):'<span class="mut">0</span>'}</td><td><span class="chip ${stC[i.eff]||''}">${stT[i.eff]}</span></td><td class="mono">${[...new Set(i.nfs)].join(', ')||'<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="mut">ZSALR não carregada ou OV fora da carteira atual.</div>'}`;
+    dr.classList.add('on');$('ov').classList.add('on');
+  }
+  const closeDr=()=>{$('dr').classList.remove('on');$('ov').classList.remove('on')};
+
+  /* ---------- eventos ---------- */
+  let tq;$('q').oninput=()=>{clearTimeout(tq);tq=setTimeout(render,120)};
+  ['fSit','fCli','fEt','fNF'].forEach(i=>$(i).onchange=render);
+  $('bClr').onclick=()=>{$('q').value='';$('fSit').value='';$('fCli').value='';$('fEt').value='';$('fNF').checked=true;render()};
+  $('tb').tHead.addEventListener('click',e=>{const th=e.target.closest('th.sortable');if(!th)return;const k=th.dataset.k;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:(k==='lastNF'||k==='usdNF'||k==='usdPend')?-1:1};render()});
+  $('tb').tBodies[0].addEventListener('click',e=>{if(e.target.closest('[data-stop]'))return;const tr=e.target.closest('tr[data-ov]');if(tr)openOV(tr.dataset.ov)});
+  document.addEventListener('change',e=>{const s=e.target.closest('select[data-et]');if(s)setEtapa(s.dataset.et,s.value)});
+  $('dX').onclick=closeDr;$('ov').onclick=closeDr;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDr()});
+  let tl;NX.onChange(t=>{if(t==='data'||t==='visible'||t==='mat'){clearTimeout(tl);tl=setTimeout(load,200)}});
+  load();
+})();
+</script>
+</body>
+</html>
