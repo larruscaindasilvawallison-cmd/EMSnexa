@@ -86,7 +86,7 @@
 
   /* ---------- leitura de planilhas ---------- */
   NX.readRows = file => new Promise((res, rej) => {
-    if (typeof XLSX === 'undefined') return rej(new Error('Leitor de Excel não carregou (lib/xlsx.full.min.js).'));
+    if (typeof XLSX === 'undefined') return rej(new Error('Leitor de Excel não carregou (xlsx.full.min.js).'));
     const fr = new FileReader();
     fr.onload = () => {
       try {
@@ -131,7 +131,8 @@
       nf: ['Nro NFe', 'Nr NFe', 'Nro NF', 'Nº NFe', 'NFe', 'Nota Fiscal'], mat: ['Material', 'Nº material'],
       qty: ['Quantidade', 'Qtde', 'Qtd'], unit: ['Valor Unitário', 'Vlr Unitário', 'Valor Unit'], val: ['Valor Líquido', 'Vlr Líquido'],
       lin: ['Lin', 'Item', 'Itm'], cli: ['Cliente', 'Nome do Cliente', 'Nome Cliente'], canc: ['Canc', 'Cancelado', 'Cancelada'],
-      desc: ['Descrição', 'Descrição do material', 'Denominação', 'Texto breve']
+      desc: ['Descrição', 'Descrição do material', 'Denominação', 'Texto breve'],
+      nome: ['Nome do Cliente', 'Nome Cliente', 'Nome do Importador', 'Importador', 'Razão Social', 'Nome do Recebedor', 'Nome do Emissor', 'Nome 1']
     });
     // colunas K, L e M quando o cabeçalho não casar
     if (c.qty < 0) c.qty = 10; if (c.unit < 0) c.unit = 11; if (c.val < 0) c.val = 12;
@@ -146,7 +147,8 @@
       lines.push({
         k: nf + '|' + ov + '|' + lin, nf, ov, lin, mat, data: NX.date(row[c.data]),
         qty: NX.num(row[c.qty]), unitBRL: NX.num(row[c.unit]), usd: NX.num(row[c.val]),
-        cli: String(row[c.cli] == null ? '' : row[c.cli]).trim(), desc: c.desc >= 0 ? String(row[c.desc] == null ? '' : row[c.desc]).trim() : ''
+        cli: String(row[c.cli] == null ? '' : row[c.cli]).trim(), desc: c.desc >= 0 ? String(row[c.desc] == null ? '' : row[c.desc]).trim() : '',
+        nome: (() => { const v = c.nome >= 0 ? String(row[c.nome] == null ? '' : row[c.nome]).trim() : ''; return /^\d*$/.test(v) ? '' : v; })()
       });
     }
     return { lines, canceladas: skippedCanc, cols: c };
@@ -198,10 +200,26 @@
     const m = new Map();
     nfLines.forEach(l => {
       let g = m.get(l.nf);
-      if (!g) { g = { nf: l.nf, data: l.data, cli: l.cli, ovs: new Set(), n: 0, usd: 0, qty: 0 }; m.set(l.nf, g); }
+      if (!g) { g = { nf: l.nf, data: l.data, cli: l.cli, nome: l.nome || '', ovs: new Set(), n: 0, usd: 0, qty: 0 }; m.set(l.nf, g); }
+      if (!g.nome && l.nome) g.nome = l.nome;
       g.n++; g.usd += l.usd; g.qty += l.qty; g.ovs.add(l.ov); if (!g.cli && l.cli) g.cli = l.cli; if (l.data && (!g.data || l.data > g.data)) g.data = l.data;
     });
     return [...m.values()].map(g => (g.ovs = [...g.ovs], g)).sort((a, b) => (b.data || '').localeCompare(a.data || '') || String(b.nf).localeCompare(String(a.nf), 'pt', { numeric: true }));
+  };
+
+  // Nome do importador de cada NF: coluna de nome da ZSD04 → nome do cliente na ZSALR (pela OV) → razão social do cadastro → código.
+  // g.imp = nome exibido · g.busca = tudo que vale para pesquisar (código, nomes, razão social)
+  NX.resolveNomes = async groups => {
+    const zs = await NX.all('zsalr').catch(() => []), cl = await NX.all('clientes').catch(() => []);
+    const byOV = new Map(); zs.forEach(z => { if (z.cli && !byOV.has(z.ov)) byOV.set(z.ov, z.cli); });
+    const reg = new Map(); cl.forEach(c => { if (c.nome) reg.set(NX.key(c.nome), c); });
+    groups.forEach(g => {
+      const zov = g.ovs.map(o => byOV.get(o)).find(Boolean) || '';
+      const r = reg.get(NX.key(g.cli)), razao = r && r.razao ? r.razao : '';
+      g.imp = g.nome || zov || razao || g.cli || '';
+      g.busca = [g.cli, g.nome, zov, razao].filter(Boolean).join(' ');
+    });
+    return groups;
   };
 
   // OVs: cruza ZSALR (carteira) com ZSD04 (NFs)
