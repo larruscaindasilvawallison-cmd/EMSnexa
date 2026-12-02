@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificado</title>
+<script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("nx.theme")||"light")}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nx.css">
+<style>
+  body{overflow:auto}
+  .wrap{display:grid;grid-template-columns:minmax(360px,1.35fr) minmax(300px,1fr);grid-template-rows:230px minmax(320px,1fr);gap:12px;padding:12px;height:100%;min-height:600px}
+  .c-sel{grid-column:1;grid-row:1}.c-kpi{grid-column:2;grid-row:1}.c-res{grid-column:1/3;grid-row:2}
+  @media(max-width:1000px){.wrap{grid-template-columns:1fr;grid-template-rows:auto}.c-sel,.c-kpi,.c-res{grid-column:1;grid-row:auto}.c-sel{height:260px}}
+  .card>header small{font-weight:500;color:var(--mut);font-size:12px}
+  .tools{display:flex;gap:8px;padding:0 14px 8px;align-items:center;flex-wrap:wrap}
+  .tools .in{flex:1;min-width:150px}
+  .tools .sel{width:auto;max-width:260px}
+  .nfl{flex:1;min-height:0;overflow:auto;margin:0 14px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+  .nfl table.t td,.nfl table.t th{padding:5px 7px}
+  .nfl td.cli{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nfl tr{cursor:pointer}
+  .selbar{padding:0 14px 10px;font-size:12.5px;color:var(--mut)}
+  /* indicadores */
+  .kpis{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;padding:0 14px 14px;min-height:0}
+  .kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .kpi .l{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
+  .kpi .v{font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+  .kpi .v small{font-size:12px;font-weight:700;color:var(--mut);margin-right:4px}
+  .kpi .n{font-size:11.5px;color:var(--mut)}
+  .kpi.ok{border-left:3px solid var(--ok)}.kpi.imp{border-left:3px solid var(--acc)}.kpi.sem.has{border-left:3px solid var(--warn)}
+  .kpi.sem.has .v{color:var(--warn)}
+  /* resultado */
+  .c-res .tools{padding-top:2px}
+  .tb{flex:1;min-height:0;overflow:auto;margin:0 14px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+  .tb td.desc{max-width:520px}
+  .tb td.m{font-variant-numeric:tabular-nums}
+  .tb tfoot td{position:sticky;bottom:0;background:var(--panel2);font-weight:800;border-top:1px solid var(--line2)}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:2px 10px;border-radius:20px;border:1px solid var(--line2);white-space:nowrap}
+  .pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pill.c{color:var(--ok);border-color:var(--okbd);background:var(--okbg)}
+  .pill.i{color:var(--acc2);border-color:var(--accbd);background:var(--accbg)}
+  .pill.n{color:var(--warn);border-color:var(--warnbd);background:var(--warnbg)}
+  .aviso{margin:0 14px 10px;padding:7px 10px;border:1px solid var(--warnbd);background:var(--warnbg);border-radius:8px;color:var(--warn);font-size:12px;display:none}
+  .star{color:var(--mut);cursor:help}
+  .ph{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="card c-sel">
+    <header>Seletor de notas fiscais <small id="selCount"></small><span class="sp"></span><button class="btn sm" id="bAll" title="Marca todas as NFs que aparecem na lista">Marcar visíveis</button><button class="btn sm" id="bNone">Limpar</button></header>
+    <div class="tools"><input class="in" id="qNF" placeholder="Filtrar por cliente, NF ou OV…" autocomplete="off"></div>
+    <div class="nfl" id="nfl"></div>
+    <div class="selbar" id="selSum"></div>
+  </section>
+
+  <section class="card c-kpi">
+    <header>Resumo da seleção <span class="sp"></span><small id="tabInfo"></small></header>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="card c-res">
+    <header>Itens classificados <small id="resCount"></small></header>
+    <div class="tools">
+      <input class="in" id="q" placeholder="Buscar SKU, NCM ou descrição" autocomplete="off">
+      <select class="sel" id="fc"><option value="">Todas as classificações</option><option value="C">Certificado</option><option value="I">Importado</option><option value="N">Sem classificação</option></select>
+      <select class="sel" id="gl" title="Descrição usada"><option value="tab">Descrição da tabela (espanhol)</option><option value="nf">Descrição da ZSD04 (português)</option></select>
+      <span class="sp"></span>
+      <button class="btn sm" id="bCp">Copiar tabela</button><button class="btn sm" id="bXl">Exportar Excel</button>
+    </div>
+    <div class="aviso" id="aviso"></div>
+    <div class="tb" id="tb"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="nx-common.js"></script>
+<script src="nx-cert-data.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id),E=NX.esc,F=NX.fmtN;
+  let tt;const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',ms)};
+  const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const dig=s=>String(s||'').replace(/\D/g,'');
+  const fq=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
+  const mats=()=>{try{return window.parent.NXShell&&window.parent.NXShell.mat()}catch(e){return null}};
+  const CL={C:['Certificado','c'],I:['Importado','i']};
+
+  /* tabela de classificação (somente leitura) */
+  const TAB=(window.NX_CERT&&window.NX_CERT.rows)||[];
+  const IS=new Map(),IC=new Map();
+  TAB.forEach(r=>{if(r.s)IS.set(r.s,r);if(r.c)IC.set(dig(r.c),r)});
+  $('tabInfo').textContent='Tabela: '+TAB.length+' itens ('+TAB.filter(r=>r.k==='C').length+' certificados · '+TAB.filter(r=>r.k==='I').length+' importados)';
+
+  let NFL=[],NFG=[],SEL=new Set(),ITENS=[],S={q:'',c:'',lang:'tab'};
+
+  async function loadData(){
+    NFL=await NX.all('nfs');NFG=NX.groupNFs(NFL);
+    const sv=await NX.getMeta('certSel');if(sv&&!SEL.size)SEL=new Set(sv);
+    for(const s of [...SEL])if(!NFG.find(g=>g.nf===s))SEL.delete(s);
+    renderNFs();calc();
+  }
+
+  /* ---------- seletor ---------- */
+  const visible=()=>{const t=norm($('qNF').value);return NFG.filter(g=>!t||norm(g.nf+' '+g.ovs.join(' ')+' '+g.cli).includes(t))};
+  function renderNFs(){
+    const v=visible();
+    $('nfl').innerHTML=NFG.length?`<table class="t"><thead><tr><th style="width:26px"></th><th>NF</th><th>Emissão</th><th>OV</th><th>Cliente</th><th class="num">Itens</th><th class="num">US$</th></tr></thead><tbody>${v.map(g=>`<tr data-nf="${E(g.nf)}" class="${SEL.has(g.nf)?'sel':''}"><td><input type="checkbox" ${SEL.has(g.nf)?'checked':''} tabindex="-1"></td><td><b>${E(g.nf)}</b></td><td>${NX.fmtDate(g.data)}</td><td>${E(g.ovs.map(NX.ovShort||(x=>x)).join(', '))}</td><td class="cli" title="${E(g.cli)}">${E(g.cli)}</td><td class="num">${g.n}</td><td class="num">${F(g.usd)}</td></tr>`).join('')}</tbody></table>`
+      :'<div class="empty">Nenhuma NF carregada.<br>Use <b>Carregar ZSD04</b> no topo da página.</div>';
+    $('selCount').textContent=NFG.length?`(${NFG.length} NFs)`:'';
+    const sel=NFG.filter(g=>SEL.has(g.nf));
+    $('selSum').innerHTML=sel.length?`<b style="color:var(--tx)">${sel.length}</b> NF${sel.length>1?'s':''} marcada${sel.length>1?'s':''} · ${sel.reduce((a,g)=>a+g.n,0)} itens · US$ ${F(sel.reduce((a,g)=>a+g.usd,0))}`:'Marque uma ou mais NFs para ver o que é certificado.';
+  }
+  const saveSel=()=>{try{NX.putMeta('certSel',[...SEL])}catch(e){}};
+  $('nfl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-nf]');if(!tr)return;const nf=tr.dataset.nf;SEL.has(nf)?SEL.delete(nf):SEL.add(nf);tr.classList.toggle('sel',SEL.has(nf));tr.querySelector('input').checked=SEL.has(nf);saveSel();renderNFs();calc()});
+  $('qNF').oninput=renderNFs;
+  $('bAll').onclick=()=>{visible().forEach(g=>SEL.add(g.nf));saveSel();renderNFs();calc()};
+  $('bNone').onclick=()=>{SEL.clear();saveSel();renderNFs();calc()};
+
+  /* ---------- classificação ---------- */
+  function calc(){
+    const M=mats();
+    const rows=NFL.filter(l=>SEL.has(l.nf)).sort((a,b)=>String(a.nf).localeCompare(String(b.nf),'pt',{numeric:true})||(+a.lin)-(+b.lin));
+    ITENS=rows.map(l=>{
+      let t=IS.get(l.mat),via='sap';const m=M&&M.get?M.get(l.mat):null;
+      if(!t&&m&&m.a){const x=IC.get(dig(m.a));if(x){t=x;via='antigo'}}
+      const ncm=t?t.n:(m&&m.n?dig(m.n):'');
+      return{nf:l.nf,ov:l.ov,sku:l.mat,ncm,qty:Number(l.qty)||0,usd:Number(l.usd)||0,descT:t?t.d:'',descN:l.desc||(m&&m.p)||'',cls:t?t.k:'',star:!t&&!!ncm};
+    });
+    kpis();tabela();
+  }
+  const descDe=i=>(S.lang==='nf'?(i.descN||i.descT):(i.descT||i.descN))||'';
+  const pill=k=>k?`<span class="pill ${CL[k][1]}">${CL[k][0]}</span>`:'<span class="pill n" title="SKU fora da tabela de classificação. Avise a Sumig para incluir.">Sem classificação</span>';
+
+  function kpis(){
+    const sum=k=>ITENS.filter(i=>i.cls===k).reduce((s,i)=>s+i.usd,0),cnt=k=>ITENS.filter(i=>i.cls===k).length;
+    const tt=ITENS.reduce((s,i)=>s+i.usd,0),tc=sum('C'),ti=sum('I'),sem=ITENS.filter(i=>!i.cls),ts=sem.reduce((s,i)=>s+i.usd,0);
+    const pc=v=>tt?Math.round(v/tt*100):0;
+    $('kpis').innerHTML=!SEL.size?'<div class="ph" style="grid-column:1/3;grid-row:1/3">Marque as NFs ao lado para ver o resumo.</div>':
+      `<div class="kpi"><div class="l">Itens nas NFs</div><div class="v">${ITENS.length}</div><div class="n">US$ ${F(tt)}</div></div>
+       <div class="kpi ok"><div class="l">Certificado</div><div class="v"><small>US$</small>${F(tc)}</div><div class="n">${cnt('C')} itens · ${pc(tc)}% do valor</div></div>
+       <div class="kpi imp"><div class="l">Importado</div><div class="v"><small>US$</small>${F(ti)}</div><div class="n">${cnt('I')} itens · ${pc(ti)}% do valor</div></div>
+       <div class="kpi sem${sem.length?' has':''}"><div class="l">Sem classificação</div><div class="v">${sem.length}</div><div class="n">${sem.length?'US$ '+F(ts)+' · fora da tabela':'todos classificados'}</div></div>`;
+  }
+
+  const filtrados=()=>{const t=norm(S.q).split(/\s+/).filter(Boolean);return ITENS.filter(i=>(!S.c||(S.c==='N'?!i.cls:i.cls===S.c))&&(!t.length||t.every(w=>norm(i.sku+' '+i.ncm+' '+descDe(i)+' '+i.nf+' '+i.ov).includes(w))))};
+  function tabela(){
+    const L=filtrados(),sem=ITENS.filter(i=>!i.cls).length;
+    $('resCount').textContent=SEL.size?`${L.length} de ${ITENS.length}`:'';
+    const av=$('aviso');
+    if(sem){av.style.display='block';av.textContent=sem+(sem===1?' item não está':' itens não estão')+' na tabela de classificação. Avise a Sumig para incluir. O NCM marcado com * veio do cadastro de Materiais.'}else av.style.display='none';
+    if(!SEL.size){$('tb').innerHTML='<div class="ph">Marque uma ou mais NFs para ver quais itens são certificados.</div>';return}
+    $('tb').innerHTML=`<table class="t"><thead><tr><th>NF</th><th>SKU (SAP)</th><th>NCM</th><th class="num">Qtd</th><th>Descrição</th><th class="num">Valor total USD</th><th>Classificação</th></tr></thead><tbody>${
+      L.map(i=>`<tr><td>${E(i.nf)}</td><td class="m">${E(i.sku)}</td><td class="m">${E(i.ncm)}${i.star?' <span class="star" title="NCM do cadastro de Materiais (SKU fora da tabela)">*</span>':''}</td><td class="num">${fq(i.qty)}</td><td class="desc">${E(descDe(i))}</td><td class="num">${F(i.usd)}</td><td>${pill(i.cls)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nenhum item com esses filtros.</td></tr>'
+    }</tbody>${L.length?`<tfoot><tr><td colspan="3">Total · ${L.length} ${L.length===1?'item':'itens'}</td><td class="num">${fq(L.reduce((s,i)=>s+i.qty,0))}</td><td></td><td class="num">${F(L.reduce((s,i)=>s+i.usd,0))}</td><td></td></tr></tfoot>`:''}</table>`;
+  }
+  $('q').oninput=e=>{S.q=e.target.value;tabela()};
+  $('fc').onchange=e=>{S.c=e.target.value;tabela()};
+  $('gl').onchange=e=>{S.lang=e.target.value;tabela()};
+
+  const nomeCls=k=>k?CL[k][0]:'Sem classificação';
+  async function copiar(txt,msg){try{await navigator.clipboard.writeText(txt)}catch(e){const a=document.createElement('textarea');a.value=txt;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}toast(msg)}
+  $('bCp').onclick=()=>{const L=filtrados();if(!L.length){toast('Nada para copiar.');return}
+    copiar(['NF','SKU','NCM','Quantidade','Descrição','Valor total USD','Classificação'].join('\t')+'\n'+L.map(i=>[i.nf,i.sku,i.ncm,fq(i.qty),descDe(i),F(i.usd),nomeCls(i.cls)].join('\t')).join('\n'),L.length+' linhas copiadas (cole no Excel).')};
+  $('bXl').onclick=()=>{const L=filtrados();if(!L.length){toast('Nada para exportar.');return}
+    try{
+      const aoa=[['NF','OV','SKU (SAP)','NCM','Quantidade','Descrição','Valor total USD','Classificação']].concat(L.map(i=>[i.nf,NX.ovShort?NX.ovShort(i.ov):i.ov,i.sku,i.ncm,i.qty,descDe(i),i.usd,nomeCls(i.cls)]));
+      const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[12,10,14,12,12,60,16,18].map(w=>({wch:w}));
+      const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Itens');XLSX.writeFile(wb,'certificado_itens_'+NX.today()+'.xlsx');
+    }catch(e){toast('Não consegui gerar o Excel: '+e.message,6000)}};
+
+  /* ---------- avisos do portal ---------- */
+  let tl;NX.onChange(t=>{
+    if(t==='data'){clearTimeout(tl);tl=setTimeout(loadData,200)}
+    else if(t==='mat'||t==='visible'){clearTimeout(tl);tl=setTimeout(calc,150)}
+  });
+  loadData();
+})();
+</script>
+</body>
+</html>
